@@ -127,8 +127,8 @@ const initiallyConnected = (await call('GET', '/dsh-github/status')).json.connec
     assert.equal(typeof json.lastVerifiedAt, 'string')
     console.log('PASS  POST /dsh-github/verify -> re-validated, lastVerifiedAt=' + json.lastVerifiedAt)
   } else {
-    assert.equal(typeof json.lastVerifiedAt, 'string')
-    console.log('PASS  POST /dsh-github/verify -> not connected (lastVerifiedAt=' + json.lastVerifiedAt + ')')
+    assert.equal(json.lastVerifiedAt, null)
+    console.log('PASS  POST /dsh-github/verify -> not connected (lastVerifiedAt=null)')
   }
 }
 
@@ -160,6 +160,21 @@ const initiallyConnected = (await call('GET', '/dsh-github/status')).json.connec
   assert.equal(status, 200)
   assert.ok(typeof json.error === 'string')
   console.log('PASS  device/start with malformed clientId -> error message')
+}
+
+{
+  // PR #1 regression: OAuth Apps created since late 2024 use `Ov23…` IDs.
+  // The shape must pass local validation and reach GitHub (which answers with
+  // its own error for a fake id); it must never be rejected as malformed here.
+  const { status, json } = await call('POST', '/dsh-github/device/start', {
+    body: JSON.stringify({ clientId: 'Ov23liAbCdEfGhIjKlMn', scopes: 'repo' }),
+  })
+  assert.equal(status, 200)
+  assert.ok(
+    typeof json.error !== 'string' || !json.error.includes('格式不正确'),
+    'an Ov23… Client ID must not be rejected by local validation',
+  )
+  console.log('PASS  device/start accepts Ov23… Client ID shape -> ' + (json.error ? 'GitHub answered: ' + String(json.error).slice(0, 48) : 'flow started'))
 }
 
 {
@@ -213,6 +228,26 @@ if (!initiallyConnected) {
   console.log('PASS  github_api without a token -> structured 401')
 } else {
   console.log('SKIP  github_api no-token path (a connection is live)')
+}
+
+// Query strings must survive the path allow-list (issue #3): pagination,
+// sorting and filters all need `?`. A rejected path yields status 400, so any
+// other status proves the request reached GitHub (401 without a token, 2xx
+// with one).
+{
+  const queried = await tool.execute({ method: 'GET', path: '/user/repos?per_page=2&sort=updated' }, {})
+  assert.notEqual(queried.status, 400, 'a query string must not be rejected as an illegal path')
+  console.log('PASS  github_api accepts query strings -> status ' + queried.status)
+}
+
+{
+  const badPaths = ['/user#frag', '/user/repos?per_page=2 3', '/user/repos?q=<script>', '/user/../../admin']
+  for (const badPath of badPaths) {
+    const rejected = await tool.execute({ method: 'GET', path: badPath }, {})
+    assert.equal(rejected.ok, false, 'should reject ' + badPath)
+    assert.equal(rejected.status, 400, 'should reject ' + badPath)
+  }
+  console.log('PASS  github_api rejects fragment/space/angle-bracket/traversal paths -> 400')
 }
 
 if (!initiallyConnected) {
