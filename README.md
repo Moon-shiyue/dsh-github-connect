@@ -84,7 +84,7 @@ dsh plugin --profile web remove dsh-github-connect
 
 ## 用起来
 
-连接后直接说人话：
+连接后直接说：
 
 > 把我账号里的 open issues 列出来
 > 给 Moon-shiyue/xxx 提个 issue，标题「…」，正文「…」
