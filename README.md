@@ -23,6 +23,10 @@
   所以插件更新不会丢失连接；同一 DSH home 下的所有 profile 共用一份连接）。
 - **适配命令行版与官方桌面版**：host 半不依赖任何 `@deepseek-ai/*` 官方包的运行时导入，
   peer 只声明 `@deepseek-ai/cordis`；profile 安装（含桌面版内置插件管理器）开箱即用。
+- **跟着 DSH 0.3 走**：0.2.2 起按 DSH 0.3.0-rc.2 的 manifest 规范收敛——去掉已不存在的
+  `@deepseek-ai/dsh-client-runtime` 注入项，`engines.node` 与宿主同一条线
+  （`^24.22.3 || >=26.13.1`）；功能代码零改动，slot（`conversation.input.left` /
+  `conversation.input.overlay`）与 `/dsh-github/*` 路由在 0.3.0-rc.2 上实测照常。
 - 零构建、零运行时框架：host 半是纯 ESM，client 半是纯 `__ModuleLoader__` 模块。
 
 ## 安装
@@ -189,5 +193,10 @@ dsh_my_plugin/
   `desktop` 而不是 `web`。桌面版内置插件管理器还会做一次**版本兼容检查**：本插件
   的 host 半不导入任何 `@deepseek-ai/*` 官方包（peer 只声明 `@deepseek-ai/cordis`），
   因此不会被版本闸门拦下。装完必须**完全退出并重新打开应用**才会加载。
+- **宿主升级到 DSH 0.3 后要做什么？** 插件不需要改功能代码，但已安装的副本不会自动
+  跟上游：在 profile 目录里跑一次 `pnpm update dsh-github-connect`
+  （Windows 默认 `C:\Users\<你>\.dsh\profiles\desktop`），然后完全退出并重开应用。
+  `engines.node` 已跟随宿主要求写成 `^24.22.3 || >=26.13.1`（宿主自己不做这个校验，
+  这里只是与官方安装要求保持一致）。
 - **改了代码怎么生效？** 改 client 代码刷新页面即可；改 host（lib/index.js、
   lib/net.js）代码需要重启宿主：命令行版重启 `dsh web`，桌面版退出并重新打开应用。

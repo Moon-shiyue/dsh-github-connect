@@ -31,17 +31,26 @@ profile 推断，desktop 优先），并打印对应重启方式。
    放进 `profiles/<name>/node_modules`（官方桌面版 profile 里一个 `@deepseek-ai/*` 都没有），
    运行时会解析失败。工具定义请手写 cordis `ToolDefinition`（JSON Schema + `execute`），
    见 `lib/index.js` 的 `createGithubTool()`。
-2. **peer 只声明 `@deepseek-ai/cordis`**。桌面版有**版本兼容闸门**（`pluginManager` 的
-   `incompatible-version`）：peer 范围必须覆盖运行时的实际版本（当前桌面版 = dsh 0.2.0-rc.2，
-   cordis ~4.0.4）。要放宽范围时，按官方约定给每个 major.minor.patch 元组加带预发布标签的
-   `||` 分支，否则预发布版本会被静默排除。
-3. **凭据不要放在包目录内**：插件更新时 pnpm 会整体替换包目录，放在里面的令牌会被删掉。
+2. **peer 只声明 `@deepseek-ai/cordis`**。桌面版有**版本兼容闸门**（`dsh-app-boot` 的
+   `unmetRequirements()`）：只在 manifest 有 `engines.dsh`，或 `peerDependencies` 里出现
+   `@deepseek-ai/dsh` / `@deepseek-ai/dsh-*` 时才会判定；本插件两样都没有，所以不进门。
+   真要写范围时，按官方约定给每个 major.minor.patch 元组加带预发布标签的 `||` 分支。
+   当前桌面版 = **dsh 0.3.0-rc.2，cordis 4.2.0**（`^4.0.1` 仍满足）。
+3. **`engines.node` 跟随 DSH 本体要求**：0.2.3-alpha.1 起 DSH 要求
+   `node ^24.22.3 || >=26.13.1`（打包桌面版自带 Node 24.22.3），本插件已同步写同一个范围；
+   宿主不校验该字段（全安装搜 `engine-strict` 命中 0），它只是给安装者看的意愿声明。
+4. **凭据不要放在包目录内**：插件更新时 pnpm 会整体替换包目录，放在里面的令牌会被删掉。
    现在存 `$DSH_HOME/.dsh-github-connect/auth.json`（同 home 的多个 profile 共用一份连接），
    旧位置 `<插件>/.github-auth.json` 会被读取并自动迁移。
-4. 客户端 bundle 契约不变：`window.__ModuleLoader__.load({ id, factory })`，`dsh.client`
+5. 客户端 bundle 契约不变：`window.__ModuleLoader__.load({ id, factory })`，`dsh.client`
    支持 `platform` / `inject` / `external` / `immediately`；slot 仍是
    `conversation.input.left` 与 `conversation.input.overlay`（list，`id`/`order`/`label`，
    标准属性含 `sessionId`）。
+6. **`dsh.client.inject` 里只写真实存在的包名**：`dsh-client-modules` 的
+   `parseDshClient()` 不校验名字，客户端消费时对不存在的 row 只是静默跳过
+   （`const dependency = this.graphRows.get(packageName); if (dependency !== undefined) ...`）。
+   0.2.3 之后 `@deepseek-ai/dsh-client-runtime` 已不存在（全安装搜字符串命中 0），
+   故 0.2.2 起从 inject 里删掉，只保留 connection / locale / ui-conversation。
 
 ## 架构速览
 
